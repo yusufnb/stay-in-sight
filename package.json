@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Outbound email scheduler on Cloudflare Workers + D1 (Gmail, replies, opens, do-not-send, MCP)",
+  "description": "SleekSend: outbound email scheduler on Cloudflare Workers + D1 (Gmail, replies, opens, do-not-send, MCP)",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --test-scheduled",

@@ -21,7 +21,7 @@ const bad = (msg: string): never => {
 };
 const secretValue = (name: string) => (v: string) => (v.length > 1000 || /\s/.test(v) ? bad(`${name} looks wrong (no spaces, at most 1000 characters)`) : v);
 
-export const DEFAULT_APP_NAME = 'Outbound';
+export const DEFAULT_APP_NAME = 'SleekSend';
 
 export const CONFIG_FIELDS: ConfigField[] = [
   {

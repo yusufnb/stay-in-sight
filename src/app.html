@@ -2528,7 +2528,7 @@
     });
     if (!Object.keys(patch).length) { toast('Nothing changed'); return; }
     const r = await api('/settings', { method: 'PUT', body: patch });
-    if ('APP_NAME' in patch) applyAppName(r.settings.find((x) => x.key === 'APP_NAME').value || 'Outbound');
+    if ('APP_NAME' in patch) applyAppName(r.settings.find((x) => x.key === 'APP_NAME').value || 'SleekSend');
     toast(r.changed.length ? `Saved ${r.changed.length} setting${r.changed.length === 1 ? '' : 's'}` + (r.watch ? ` · Gmail push set up on ${r.watch.renewed} mailbox(es)` : '') : 'Nothing changed');
     await loadMeta();
     await loadConfig();
@@ -2546,7 +2546,7 @@
     if (!b) return;
     const key = b.closest('.setting').dataset.key;
     const r = await api('/settings', { method: 'PUT', body: { [key]: '' } });
-    if (key === 'APP_NAME') applyAppName(r.settings.find((x) => x.key === 'APP_NAME').value || 'Outbound');
+    if (key === 'APP_NAME') applyAppName(r.settings.find((x) => x.key === 'APP_NAME').value || 'SleekSend');
     toast('Cleared. The deploy-time value applies again.');
     await loadMeta();
     await loadConfig();

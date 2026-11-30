@@ -383,7 +383,7 @@ describe('send → reply → STOP flow', () => {
     const ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext;
     const get = async (path: string) => (await worker.fetch(new Request(`https://ob.test${path}`, { headers: { authorization: 'Bearer pw' } }), env, ctx)).text();
 
-    expect(await get('/')).toContain('<title>Outbound</title>');
+    expect(await get('/')).toContain('<title>SleekSend</title>');
     await expect(saveSettings(env, { APP_NAME: '<b>x</b>' })).rejects.toThrow(/App name/);
     await saveSettings(env, { APP_NAME: 'Acme Reach & Co' });
     const page = await get('/');
@@ -392,7 +392,7 @@ describe('send → reply → STOP flow', () => {
     expect(page).not.toContain('{{APP_NAME}}');
     expect(await get('/login')).toContain('Acme Reach &amp; Co</div>');
     await saveSettings(env, { APP_NAME: '' });
-    expect(await get('/')).toContain('<title>Outbound</title>');
+    expect(await get('/')).toContain('<title>SleekSend</title>');
   });
 
   it('contacts and lists: import, group, and send a template to a growing list only once per person', async () => {

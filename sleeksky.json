@@ -1,7 +1,7 @@
 {
   "id": "stay-in-sight",
   "version": "0.1.0",
-  "name": "Stay in Sight",
+  "name": "SleekSend",
   "home": "/",
   "resources": {
     "d1": {
@@ -27,7 +27,7 @@
   "products": [
     {
       "id": "stay-in-sight",
-      "name": "Stay in Sight",
+      "name": "SleekSend",
       "description": "Scheduled outbound email from your own Gmail or SES mailboxes: lists, templates, drip series, warm-up, reply tracking with AI categories, and an API and MCP server.",
       "icon": "rocket",
       "color": "teal",

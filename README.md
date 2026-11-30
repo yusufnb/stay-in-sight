@@ -1,4 +1,4 @@
-# stay-in-sight
+# SleekSend
 
 Outbound email service on **Cloudflare Workers + D1 (SQLite)**.
 
