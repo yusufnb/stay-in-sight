@@ -15,7 +15,7 @@ About 30–45 minutes. You need a Cloudflare account and a Google account (Gmail
 
 ## Settings you can change in the app
 
-After the first deploy, everything except the passcode can be set on the app's **Settings** page instead of with `wrangler secret put` or a redeploy: the Google client ID and secret, the OpenRouter API key, the Gmail Pub/Sub topic, emails per minute, and the public URL.
+After the first deploy, everything except the passcode can be set on the app's **Settings** page instead of with `wrangler secret put` or a redeploy: the Google client ID and secret, the Gmail Pub/Sub topic, emails per minute, and the public URL.
 
 - A value saved in the app overrides the deploy-time value; **Clear** falls back to the deploy-time one. Each field shows where its current value comes from: *Set in app*, *From deploy*, or *Not set*.
 - Secrets are write-only: the page shows whether one is set, never its value.

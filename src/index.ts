@@ -23,8 +23,12 @@ import { openApiSpec, swaggerPage } from './openapi';
 import { baseUrl, Env, getSetting, hmacHex, HttpError, now, regenerateWebhookToken, safeEqual, sesWebhookToken, webhookToken } from './util';
 import { handleInboundEmail } from './inbound';
 import { handleSesWebhook } from './ses-events';
-import { onPlatform, platformRoutes, STORAGE_FULL, storageFull } from './platform';
+import { checkCopied, platformRoutes, STORAGE_FULL, storageFull } from './platform';
 export { Scheduler } from './scheduler';
+import { withSky } from '@sleeksky/sky/standalone';
+import manifest from '../sleeksky.json';
+// Running on its own, SKY is bound to this Worker's own stand-in (wrangler.toml), so the platform code runs unchanged.
+export { Sky } from '@sleeksky/sky/standalone';
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -43,11 +47,11 @@ app.route('/', platformRoutes);
 
 const appName = (env: Env) => env.APP_NAME?.trim() || DEFAULT_APP_NAME;
 
-app.get('/login', (c) => (isSetUp(c.env) ? c.html(loginPage(undefined, appName(c.env), safeNext(c.req.query('next')), onPlatform(c.env))) : c.redirect('/setup')));
+app.get('/login', (c) => (isSetUp(c.env) ? c.html(loginPage(undefined, appName(c.env), safeNext(c.req.query('next')), true)) : c.redirect('/setup')));
 
-// First run: the first admin chooses the passcode. On the SleekSky platform, only an account owner or staff member who
-// signed in through the platform (and so already has a session here) can do this; self-hosted, the first visitor does.
-const mayDoSetup = async (c: Parameters<typeof isAuthed>[0]) => !onPlatform(c.env) || (await isAuthed(c));
+// First run: the first admin chooses the passcode. Only an account owner or staff member who signed in through the
+// platform (or, running on its own, the SKY stand-in's sign-in) and so already has a session here can do this.
+const mayDoSetup = (c: Parameters<typeof isAuthed>[0]) => isAuthed(c);
 const sessionCookie = (url: string) => ({ httpOnly: true, secure: new URL(url).protocol === 'https:', sameSite: 'Lax' as const, path: '/', maxAge: 30 * 24 * 3600 });
 app.get('/setup', async (c) => {
   if (isSetUp(c.env)) return c.redirect('/login');
@@ -434,16 +438,16 @@ export async function runCron(env: Env) {
   return out;
 }
 
-export default {
+export default withSky({
   // App-saved settings (Settings page) override the deploy-time vars and secrets everywhere.
   async fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    await checkCopied(env).catch((e) => console.error('copy check', e));
     return app.fetch(req, await withConfig(env), ctx);
   },
   // Replies to SES emails, delivered by Cloudflare Email Routing (catch-all on the reply domain → this Worker).
   async email(message: ForwardableEmailMessage, env: Env, ctx: ExecutionContext) {
     await handleInboundEmail(await withConfig(env), message, ctx);
   },
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(withConfig(env).then(runCron));
-  },
-} satisfies ExportedHandler<Env>;
+  // No cron work of its own: the Scheduler Durable Object runs it every minute, on the platform and off it. Running on
+  // its own, withSky turns the cron into the manifest's schedules (POST /_sky/tick every 15 minutes).
+}, { schedules: manifest.schedules, name: manifest.name });

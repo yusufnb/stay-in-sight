@@ -61,7 +61,7 @@ Set `PUBLIC_URL` in `wrangler.toml` to the worker's URL (e.g. `https://cms-outbo
 npx wrangler secret put OPENROUTER_API_KEY
 ```
 
-The default model is `OPENROUTER_MODEL` in `wrangler.toml` (`openai/gpt-6-luna`, the same low-cost model the main backend uses for spam filtering). You can switch to any OpenRouter model id on the **Reply categories** page. Without a key, only literal `STOP` replies get a category.
+The default model is `OPENROUTER_MODEL` in `wrangler.toml` (`openai/gpt-6-luna`, the same low-cost model the main backend uses for spam filtering). You can switch to any OpenRouter model id on the **Reply categories** page. AI goes through the SKY binding: on SleekSky it is the platform's AI service, and running on its own the `OPENROUTER_API_KEY` secret is used (it is never an app setting). Without it, only literal `STOP` replies get a category.
 
 On the same page, fill in **About your outreach**: a few sentences on who you are, what you offer and who you email (max 2,000 characters). It goes into the model's system prompt, so replies like "can you do one for our second location too?" are read in context. The page shows the full system prompt.
 

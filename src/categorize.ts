@@ -1,10 +1,10 @@
+import { aiAvailable, aiChat, AI_UNAVAILABLE } from './ai';
 import { Env, getSetting, HttpError, now, setSetting } from './util';
 
 export const STOP = 'stop';
 const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const MAX_CATEGORIES = 30;
 const DEFAULT_MODEL = 'openai/gpt-6-luna';
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 export interface CategoryRow {
   id: number;
@@ -85,7 +85,7 @@ const MAX_CONTEXT = 2000;
 export async function aiConfig(env: Env) {
   const [model, context] = await Promise.all([getSetting(env, 'ai_model'), getSetting(env, 'ai_context')]);
   return {
-    configured: !!env.OPENROUTER_API_KEY,
+    configured: await aiAvailable(env),
     model: model || env.OPENROUTER_MODEL || DEFAULT_MODEL,
     default_model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
     context: context || '',
@@ -182,19 +182,12 @@ export function matchCategory(raw: string, names: string[]): string | null {
 
 /** Ask OpenRouter which category a reply belongs to. Never throws: failures come back in `error`. */
 export async function categorize(env: Env, input: CategorizeInput): Promise<CategorizeResult> {
-  if (!env.OPENROUTER_API_KEY) return { category: null, source: null, cost: null, error: 'OPENROUTER_API_KEY is not set' };
+  if (!(await aiAvailable(env))) return { category: null, source: null, cost: null, error: AI_UNAVAILABLE };
   const [cats, cfg] = await Promise.all([categoryRows(env), aiConfig(env)]);
   if (!cats.length) return { category: null, source: null, cost: null, error: 'No categories defined' };
   const { system, user } = buildPrompt(cats, input, cfg.context);
   try {
-    const res = await fetch(OPENROUTER_URL, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-        'content-type': 'application/json',
-        'x-title': 'Outbound reply categorizer',
-      },
-      body: JSON.stringify({
+    const res = await aiChat(env, 'Outbound reply categorizer', ({
         model: cfg.model,
         messages: [
           { role: 'system', content: system },
@@ -204,9 +197,7 @@ export async function categorize(env: Env, input: CategorizeInput): Promise<Cate
         max_tokens: 400, // the answer is one word; headroom for models that reason first
         reasoning: { effort: 'low', exclude: true },
         usage: { include: true },
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
+      }), AbortSignal.timeout(20_000));
     const json = (await res.json().catch(() => ({}))) as {
       choices?: { message?: { content?: string } }[];
       usage?: { cost?: number };

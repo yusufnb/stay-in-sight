@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeD1 } from './d1shim';
+import { fakeSky } from './sky';
 import * as svc from '../src/service';
 import { processDue } from '../src/sender';
 import { stringToSign, spkiFromCert, pemToDer, SnsMessage } from '../src/sns';
@@ -45,7 +46,7 @@ describe('AWS SES mailboxes', () => {
 
   beforeEach(async () => {
     db = makeD1();
-    env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test', OPENROUTER_API_KEY: 'k' };
+    env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test', SKY: fakeSky() as never };
     sesCalls = [];
     verified = new Set(['ex.com']);
     ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext;

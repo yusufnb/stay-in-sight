@@ -2,3 +2,7 @@ PASSCODE=change-me
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 OPENROUTER_API_KEY=
+
+# Running on its own: sign-in through the SKY stand-in. DEV_SIGNIN=1 on localhost signs you in as an owner;
+# otherwise set OWNER_EMAILS, SKY_SECRET, RESEND_API_KEY and MAIL_FROM.
+DEV_SIGNIN=1

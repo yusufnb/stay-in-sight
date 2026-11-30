@@ -14,7 +14,7 @@ export interface ConfigField {
   validate: (v: string) => string; // returns the cleaned value or throws
 }
 
-export type ConfigKey = 'APP_NAME' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET' | 'OPENROUTER_API_KEY' | 'GMAIL_PUBSUB_TOPIC' | 'SEND_BATCH' | 'PUBLIC_URL';
+export type ConfigKey = 'APP_NAME' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET' | 'GMAIL_PUBSUB_TOPIC' | 'SEND_BATCH' | 'PUBLIC_URL';
 
 const bad = (msg: string): never => {
   throw new HttpError(400, msg);
@@ -39,7 +39,6 @@ export const CONFIG_FIELDS: ConfigField[] = [
     validate: (v) => (/^[\w.-]+\.apps\.googleusercontent\.com$/.test(v) ? v : bad('Google client ID should end with .apps.googleusercontent.com')),
   },
   { key: 'GOOGLE_CLIENT_SECRET', label: 'Google client secret', secret: true, help: 'Shown when you create the OAuth client.', validate: secretValue('Google client secret') },
-  { key: 'OPENROUTER_API_KEY', label: 'OpenRouter API key', secret: true, help: 'Enables AI reply categories. From openrouter.ai → Keys.', validate: secretValue('OpenRouter API key') },
   {
     key: 'GMAIL_PUBSUB_TOPIC',
     label: 'Gmail Pub/Sub topic',

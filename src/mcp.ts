@@ -77,12 +77,11 @@ const TOOLS: Tool[] = [
   {
     name: 'update_settings',
     description:
-      'Change app settings. Pass only the keys to change; "" clears the app value so the deploy-time value applies again. Keys: APP_NAME, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, OPENROUTER_API_KEY, GMAIL_PUBSUB_TOPIC, SEND_BATCH, PUBLIC_URL. Changing the topic re-points Gmail watches immediately.',
+      'Change app settings. Pass only the keys to change; "" clears the app value so the deploy-time value applies again. Keys: APP_NAME, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GMAIL_PUBSUB_TOPIC, SEND_BATCH, PUBLIC_URL. Changing the topic re-points Gmail watches immediately.',
     inputSchema: obj({
       APP_NAME: str('Name shown in the header, browser tab and sign-in page (max 40)'),
       GOOGLE_CLIENT_ID: str('Google OAuth client ID'),
       GOOGLE_CLIENT_SECRET: str('Google OAuth client secret'),
-      OPENROUTER_API_KEY: str('OpenRouter API key'),
       GMAIL_PUBSUB_TOPIC: str('projects/<project-id>/topics/<topic>'),
       SEND_BATCH: str('Emails per minute across all mailboxes (1-100)'),
       PUBLIC_URL: str('https://host'),

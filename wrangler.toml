@@ -3,11 +3,18 @@ main = "src/index.ts"
 compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Send due emails, sync replies, retry webhooks, renew Gmail watches.
+# Never read by the platform. Running on its own, the cron drives the manifest's schedules (withSky, POST /_sky/tick
+# every 15 minutes), which keep the Scheduler's 1-minute alarm going.
 [triggers]
-crons = ["* * * * *"]
+crons = ["*/15 * * * *"]
 
-# On the SleekSky platform there's no cron: this Durable Object runs the same work on a 1-minute alarm, woken every
+# The SKY binding: on the platform, the platform itself; running on its own, this Worker's own stand-in.
+[[services]]
+binding = "SKY"
+service = "cms-outbound"
+entrypoint = "Sky"
+
+# Sends due emails, syncs replies, retries webhooks and renews Gmail watches on a 1-minute alarm, woken every
 # 15 minutes by the manifest's schedule (sleeksky.json, POST /_sky/tick).
 [[durable_objects.bindings]]
 name = "SCHEDULER"

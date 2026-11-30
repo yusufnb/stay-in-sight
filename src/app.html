@@ -1941,7 +1941,7 @@
       $('#aiSysSuffix').textContent = cfg.personalization.always_added;
       form.ai_model.placeholder = cfg.model;
       $('#aiTestList').innerHTML = cts.contacts.map((c) => `<option value="${esc(c.email)}">${esc(c.name || '')}</option>`).join('');
-      if (!cfg.configured) $('#aiTestOut').innerHTML = `<div class="alert amber" style="margin:10px 0 0">${icon('alert')}<div>Add an OpenRouter API key in <a href="#config">Settings</a> first.</div></div>`;
+      if (!cfg.configured) $('#aiTestOut').innerHTML = `<div class="alert amber" style="margin:10px 0 0">${icon('alert')}<div>AI isn't available for this app. Running on its own, set the <span class="mono">OPENROUTER_API_KEY</span> secret.</div></div>`;
     })();
     const syncSys = () => {
       const custom = !!aiSystem(form);
@@ -2490,7 +2490,6 @@
     { title: 'Google sign-in', sub: 'The OAuth client mailboxes connect through.', keys: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], extra: (c) => `<div class="small muted" style="margin-top:6px">Authorized redirect URI to add on that client:</div>${copyField(c.oauth_redirect_uri)}` },
     { title: 'Gmail push (Pub/Sub)', sub: 'Instant reply detection. Without a topic, Gmail is checked every minute.', keys: ['GMAIL_PUBSUB_TOPIC'], extra: (c) => `<div class="small muted" style="margin-top:6px">Push subscription endpoint:</div>${copyField(c.gmail_push_endpoint)}<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="sm" id="regenPush">${icon('refresh')}Regenerate token</button><span class="small muted" id="watchStatus"></span></div>` },
     { title: 'AWS SES events (SNS)', sub: 'Bounces and complaints from SES mailboxes. Subscribe an SNS topic to this HTTPS endpoint; the app confirms it and checks every message is signed by AWS.', keys: [], extra: (c) => `${copyField(c.ses_webhook_endpoint)}<div class="small muted">${c.ses_sns ? `Subscribed to <span class="mono">${esc(c.ses_sns.topic)}</span> on ${fmt(c.ses_sns.confirmed_at)}.` : 'No SNS subscription confirmed yet.'}${c.ses_last_event ? ` Last event: ${esc(c.ses_last_event.type)} ${rel(c.ses_last_event.at)}.` : ''}</div>` },
-    { title: 'AI reply categories', sub: 'OpenRouter key for the categorizer.', keys: ['OPENROUTER_API_KEY'], extra: () => `<div class="small muted" style="margin-top:8px">Model, outreach context and categories are on <a href="#categories">Reply categories</a>.</div>` },
     { title: 'Sending and links', sub: '', keys: ['SEND_BATCH', 'PUBLIC_URL'], extra: () => `<div class="limits-note" style="margin-top:12px">${icon('alert')}<div>The <b>passcode</b> is changed on the <b>MCP &amp; API</b> page.</div></div>` },
   ];
   function settingRow(f) {
@@ -2560,9 +2559,9 @@
     state.ai = ai;
     $('#aiCard').innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
         <h2 style="margin:0;flex:1">Categorizer</h2>
-        ${ai.configured ? '<span class="pill pill-green"><i></i>OpenRouter connected</span>' : '<span class="pill pill-amber"><i></i>OPENROUTER_API_KEY not set</span>'}
+        ${ai.configured ? '<span class="pill pill-green"><i></i>AI available</span>' : '<span class="pill pill-amber"><i></i>AI not available</span>'}
       </div>
-      ${ai.configured ? '' : `<div class="limits-note warn" style="margin:0 0 12px">${icon('alert')}<div>Without an OpenRouter API key, only literal STOP replies are categorized. Add one in <a href="#config">Settings</a>.</div></div>`}
+      ${ai.configured ? '' : `<div class="limits-note warn" style="margin:0 0 12px">${icon('alert')}<div>Without AI, only literal STOP replies are categorized. AI comes from SleekSky; running on its own, set the <span class="mono">OPENROUTER_API_KEY</span> secret.</div></div>`}
       <form id="aiSettingsForm" class="form-grid">
         <label class="field full">About your outreach <span class="hint">Who you are, what you offer and who you email. Goes into the model's system prompt so it reads replies in context. ${ai.context ? '' : '<b>Not set yet.</b>'}</span>
           <textarea name="context" maxlength="2000" style="min-height:110px" placeholder="We are SleekCMS, a headless CMS and website builder. We email marketing agencies and small businesses offering to build or migrate their websites, and invite them to a 15-minute demo. A reply asking for a site, a redesign or a quote is a new_site lead.">${esc(ai.context)}</textarea>

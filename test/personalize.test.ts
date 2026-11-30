@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeD1 } from './d1shim';
+import { fakeSky } from './sky';
 import * as svc from '../src/service';
 import * as tmpl from '../src/templates';
 import * as contacts from '../src/contacts';
@@ -30,7 +31,7 @@ describe('AI personalization at send time', () => {
 
   beforeEach(async () => {
     db = makeD1();
-    env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test', OPENROUTER_API_KEY: 'k', OPENROUTER_MODEL: 'openai/gpt-6-luna' };
+    env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test', SKY: fakeSky() as never, OPENROUTER_MODEL: 'openai/gpt-6-luna' };
     sent = [];
     ai = [];
     db.raw.exec(`INSERT INTO mailboxes (id, email, name, refresh_token, access_token, token_expires_at, history_id, created_at, purpose) VALUES (1, 'me@ex.com', 'Me', 'rt', 'at', ${Date.now() + 3600_000}, '1', 0, 'conversation')`);

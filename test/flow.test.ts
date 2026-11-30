@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeD1 } from './d1shim';
+import { fakeSky } from './sky';
 import { processDue } from '../src/sender';
 import { syncMailbox, deliverWebhooks } from '../src/sync';
 import * as svc from '../src/service';
@@ -203,7 +204,7 @@ describe('send → reply → STOP flow', () => {
   });
 
   it('categorizes replies with the LLM: stop goes to do-not-send, the rest rides along on the webhook', async () => {
-    env.OPENROUTER_API_KEY = 'k';
+    env.SKY = fakeSky() as never;
     const r = await svc.scheduleEmails(env, [{ mailbox: 1, to: 'jane@acme.com', subject: 'Hello', body: 'Hello Jane, want a demo?' }]);
     await processDue(env);
     const mb = async () => (await svc.listMailboxRows(env))[0];
@@ -286,7 +287,7 @@ describe('send → reply → STOP flow', () => {
     const byKey = Object.fromEntries(list.map((x) => [x.key, x]));
     expect(byKey.GOOGLE_CLIENT_SECRET).toMatchObject({ source: 'app', is_set: true, value: null }); // never echoed back
     expect(byKey.GOOGLE_CLIENT_ID).toMatchObject({ source: 'app', value: 'app.apps.googleusercontent.com', deploy_value: 'deploy.apps.googleusercontent.com' });
-    expect(byKey.OPENROUTER_API_KEY).toMatchObject({ source: 'none', is_set: false });
+    expect(byKey.OPENROUTER_API_KEY).toBeUndefined(); // AI comes over SKY, never from a key in settings
 
     // Clearing falls back to the deploy value
     await saveSettings(e, { GOOGLE_CLIENT_ID: '', SEND_BATCH: null });
@@ -514,7 +515,7 @@ describe('send → reply → STOP flow', () => {
   });
 
   it('MCP: contact, list, reply, mailbox and template management tools all work through /mcp', async () => {
-    env.OPENROUTER_API_KEY = 'k';
+    env.SKY = fakeSky() as never;
     const worker = (await import('../src/index')).default;
     (await import('../src/config'))._resetConfigCache();
     const ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext;

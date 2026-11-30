@@ -1,3 +1,4 @@
+import { aiAvailable, aiChat, AI_UNAVAILABLE } from './ai';
 import { aiConfig } from './categorize';
 import { contactVars, ContactRow } from './contacts';
 import type { EmailRow } from './service';
@@ -10,7 +11,6 @@ import { Env, HttpError, normEmail, now } from './util';
  * lists, engagement) as it is at that moment. It can also decide the email shouldn't go out.
  */
 
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const PLACEHOLDER = /\{\{\s*[\w.-]+\s*\}\}/;
 const MAX_DATA_CHARS = 6000;
 
@@ -82,12 +82,9 @@ export function parseAnswer(raw: string, draft: Draft): { subject: string; body:
 
 export async function personalize(env: Env, ai: { prompt: string; model?: string | null; system?: string | null }, draft: Draft, data: unknown): Promise<PersonalizeResult> {
   const model = ai.model || (await aiConfig(env)).model;
-  if (!env.OPENROUTER_API_KEY) return { ok: false, error: 'OPENROUTER_API_KEY is not set (Settings)', cost: null, model };
+  if (!(await aiAvailable(env))) return { ok: false, error: AI_UNAVAILABLE, cost: null, model };
   try {
-    const res = await fetch(OPENROUTER_URL, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'content-type': 'application/json', 'x-title': 'Outbound personalization' },
-      body: JSON.stringify({
+    const res = await aiChat(env, 'Outbound personalization', ({
         model,
         messages: [
           { role: 'system', content: systemPrompt(new Date(now()).toISOString().slice(0, 10), ai.system) },
@@ -98,9 +95,7 @@ export async function personalize(env: Env, ai: { prompt: string; model?: string
         response_format: { type: 'json_object' },
         reasoning: { effort: 'low', exclude: true },
         usage: { include: true },
-      }),
-      signal: AbortSignal.timeout(45_000),
-    });
+      }), AbortSignal.timeout(45_000));
     const json = (await res.json().catch(() => ({}))) as { choices?: { message?: { content?: string } }[]; usage?: { cost?: number }; error?: { message?: string } };
     const cost = typeof json.usage?.cost === 'number' ? json.usage.cost : null;
     if (!res.ok || json.error) return { ok: false, error: `OpenRouter ${res.status}: ${json.error?.message || 'request failed'}`.slice(0, 300), cost, model };

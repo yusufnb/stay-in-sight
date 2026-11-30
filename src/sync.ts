@@ -1,3 +1,4 @@
+import { aiAvailable } from './ai';
 import { gmailApi, GmailError, MailboxRow } from './google';
 import { categorize, CategorizeInput, CategorizeResult, categoryRows, STOP } from './categorize';
 import { htmlToText } from './mime';
@@ -111,7 +112,7 @@ export async function recordReply(env: Env, mb: MailboxRow, email: EmailRow, m: 
   // Category: a literal STOP needs no model; other human replies go to the LLM categorizer.
   let cat: CategorizeResult = { category: null, source: null, cost: null, error: null };
   if (kind === 'reply' && isStop(latest, subject)) cat = { category: STOP, source: 'rule', cost: null, error: null };
-  else if (kind === 'reply' && env.OPENROUTER_API_KEY) cat = await categorize(env, categorizeInput(email, latest, subject));
+  else if (kind === 'reply' && (await aiAvailable(env))) cat = await categorize(env, categorizeInput(email, latest, subject));
   if (cat.category === STOP) kind = 'stop';
 
   const ins = await env.DB.prepare(
@@ -303,7 +304,7 @@ export async function deliverWebhooks(env: Env, onlyReplyId?: number) {
     }
     // If the categorizer failed when the reply arrived, give it one more try before forwarding.
     let reply = r;
-    if (reply.kind === 'reply' && !reply.category && reply.category_error && env.OPENROUTER_API_KEY) {
+    if (reply.kind === 'reply' && !reply.category && reply.category_error && (await aiAvailable(env))) {
       reply = (await recategorize(env, reply.id)).reply;
     }
     const payload = JSON.stringify(await buildWebhookPayload(env, reply, email, mb));
