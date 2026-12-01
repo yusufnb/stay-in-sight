@@ -34,7 +34,7 @@ describe('AI personalization at send time', () => {
     env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test', SKY: fakeSky() as never, OPENROUTER_MODEL: 'openai/gpt-6-luna' };
     sent = [];
     ai = [];
-    db.raw.exec(`INSERT INTO mailboxes (id, email, name, refresh_token, access_token, token_expires_at, history_id, created_at, purpose) VALUES (1, 'me@ex.com', 'Me', 'rt', 'at', ${Date.now() + 3600_000}, '1', 0, 'conversation')`);
+    db.raw.exec(`INSERT INTO mailboxes (id, email, name, connection_id, access_token, token_expires_at, history_id, created_at, purpose) VALUES (1, 'me@ex.com', 'Me', 'c-testconn1', 'at', ${Date.now() + 3600_000}, '1', 0, 'conversation')`);
     await svc.ensureDefaultSender(env, (await svc.listMailboxRows(env))[0]);
     (await import('../src/config'))._resetConfigCache();
     answer = () => Response.json({ choices: [{ message: { content: '{"subject":"Welcome back, Jane","body":"Hi Jane, good to see you were in on Monday."}' } }], usage: { cost: 0.0004 } });

@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { checkPasscode, isAuthed, isSetUp, makeSession, PASSCODE_MIN, requireAuth, SESSION_COOKIE, setPasscode } from './auth';
-import { exchangeCode, googleAuthUrl } from './google';
+import { connections, SkyError } from '@sleeksky/sky';
+import { GMAIL_SCOPES } from './google';
 import { handleMcp } from './mcp';
 import { processDue, sendReply } from './sender';
 import * as svc from './service';
@@ -25,10 +26,17 @@ import { handleInboundEmail } from './inbound';
 import { handleSesWebhook } from './ses-events';
 import { checkCopied, platformRoutes, STORAGE_FULL, storageFull } from './platform';
 export { Scheduler } from './scheduler';
-import { withSky } from '@sleeksky/sky/standalone';
+import { createSky, withSky } from '@sleeksky/sky/standalone';
 import manifest from '../sleeksky.json';
 // Running on its own, SKY is bound to this Worker's own stand-in (wrangler.toml), so the platform code runs unchanged.
-export { Sky } from '@sleeksky/sky/standalone';
+// Its Google connections use the client set in Settings (GOOGLE_CLIENT_ID/SECRET) and keep tokens in this app's D1.
+export const Sky = createSky({
+  connections: manifest.connections,
+  oauth: async (env: Env) => {
+    const e = await withConfig(env);
+    return { google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { id: e.GOOGLE_CLIENT_ID, secret: e.GOOGLE_CLIENT_SECRET } : null };
+  },
+});
 
 type App = { Bindings: Env };
 const app = new Hono<App>();
@@ -143,25 +151,40 @@ async function checkState(env: Env, state: string) {
   return !!exp && Number(exp) > now() && safeEqual(sig || '', (await hmacHex(env.SESSION_SECRET!, `oauth:${exp}`)).slice(0, 32));
 }
 
+// Connecting a Gmail mailbox goes through SKY connections: on the platform, the platform's Google client (this app
+// needs no OAuth credentials of its own); running on its own, the stand-in with GOOGLE_CLIENT_ID/SECRET from Settings.
 app.get('/oauth/google/start', requireAuth('page'), async (c) => {
   const base = await baseUrl(c.env, c.req.url);
-  return c.redirect(googleAuthUrl(c.env, `${base}/oauth/google/callback`, await makeState(c.env), c.req.query('hint')));
+  try {
+    const { url } = await connections.start(c.env, {
+      provider: 'google',
+      redirect: `${base}/oauth/google/callback`,
+      state: await makeState(c.env),
+      scopes: GMAIL_SCOPES,
+      ...(c.req.query('hint') ? { login_hint: c.req.query('hint') } : {}),
+    });
+    return c.redirect(url);
+  } catch (e) {
+    return c.redirect(`/?error=${encodeURIComponent((e as Error).message)}#mailboxes`);
+  }
 });
 
 app.get('/oauth/google/callback', async (c) => {
-  const { code, state, error } = c.req.query();
-  if (error) return c.redirect(`/?error=${encodeURIComponent(error)}#mailboxes`);
-  if (!code || !state || !(await checkState(c.env, state))) return c.text('Invalid or expired OAuth state. Start again from the Mailboxes tab.', 400);
-  const base = await baseUrl(c.env, c.req.url);
-  const tok = await exchangeCode(c.env, code, `${base}/oauth/google/callback`);
-  if (!tok.refresh_token) return c.text('Google did not return a refresh token. Remove the app at myaccount.google.com/permissions and try again.', 400);
-  const mb = await svc.upsertMailbox(c.env, {
-    email: tok.email,
-    name: tok.name,
-    refresh_token: tok.refresh_token,
-    access_token: tok.access_token,
-    expires_in: tok.expires_in,
-  });
+  const { connection, state, error, error_description } = c.req.query();
+  if (!state || !(await checkState(c.env, state))) return c.text('Invalid or expired state. Start again from the Mailboxes tab.', 400);
+  if (error || !connection) return c.redirect(`/?error=${encodeURIComponent(error_description || error || 'Google did not connect the mailbox.')}#mailboxes`);
+  let conn;
+  try {
+    conn = await connections.get(c.env, connection);
+  } catch (e) {
+    return c.redirect(`/?error=${encodeURIComponent(e instanceof SkyError ? e.message : 'Could not read the connection.')}#mailboxes`);
+  }
+  const missing = GMAIL_SCOPES.filter((s) => !conn.scopes.includes(s));
+  if (missing.length) {
+    await connections.remove(c.env, conn.id).catch(() => {});
+    return c.redirect(`/?error=${encodeURIComponent(`Google didn't grant ${missing.join(' and ')}. Connect again and allow sending and reading mail.`)}#mailboxes`);
+  }
+  const mb = await svc.upsertMailbox(c.env, { email: conn.email, name: conn.name, connection_id: conn.id });
   c.executionCtx.waitUntil(
     (async () => {
       await syncMailbox(c.env, mb); // sets the history cursor
@@ -243,8 +266,10 @@ api.get('/config', async (c) => {
     mcp_url: `${base}/mcp`,
     // Set in the app (changeable on the MCP & API page), unless it was set at deploy time.
     passcode_in_app: !c.env.PASSCODE,
-    oauth_redirect_uri: `${base}/oauth/google/callback`,
-    google_configured: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
+    // On the platform, Google mailboxes connect through the platform's Google client: nothing to set up here.
+    google_platform: !!c.env.APP_ID,
+    oauth_redirect_uri: c.env.APP_ID ? null : `${base}/_sky/console/connect/google/callback`,
+    google_configured: !!c.env.APP_ID || !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
     pubsub_topic: c.env.GMAIL_PUBSUB_TOPIC || null,
     gmail_push_endpoint: `${base}/webhooks/gmail?token=${await webhookToken(c.env)}`,
     ses_webhook_endpoint: `${base}/webhooks/ses?token=${await sesWebhookToken(c.env)}`,

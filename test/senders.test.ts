@@ -18,8 +18,8 @@ describe('senders', () => {
     db = makeD1();
     env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test' };
     sent = [];
-    db.raw.exec(`INSERT INTO mailboxes (email, name, refresh_token, access_token, token_expires_at, history_id, created_at, send_as)
-      VALUES ('me@ex.com', 'Me', 'rt', 'at', ${Date.now() + 3600_000}, '1', 0, '[{"email":"me@ex.com","name":"Me"},{"email":"sales@ex.com","name":"Sales"},{"email":"support@ex.com","name":"Support"}]')`);
+    db.raw.exec(`INSERT INTO mailboxes (email, name, connection_id, access_token, token_expires_at, history_id, created_at, send_as)
+      VALUES ('me@ex.com', 'Me', 'c-testconn1', 'at', ${Date.now() + 3600_000}, '1', 0, '[{"email":"me@ex.com","name":"Me"},{"email":"sales@ex.com","name":"Sales"},{"email":"support@ex.com","name":"Support"}]')`);
     await svc.ensureDefaultSender(env, (await svc.listMailboxRows(env))[0]);
     (await import('../src/config'))._resetConfigCache();
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -66,7 +66,7 @@ describe('senders', () => {
     expect(c).toMatchObject({ sender_id: (await senders.getSender(env, 'me')).id, from_name: 'Me' });
 
     // Wrong mailbox for the sender, and unknown senders
-    db.raw.exec("INSERT INTO mailboxes (email, refresh_token, created_at) VALUES ('other@ex.com', 'rt', 0)");
+    db.raw.exec("INSERT INTO mailboxes (email, connection_id, created_at) VALUES ('other@ex.com', 'c-testconn1', 0)");
     await expect(svc.scheduleEmails(env, [{ sender: 'support', mailbox: 'other@ex.com', to: 'd@x.com', subject: 's', body: 'b' }])).rejects.toThrow(/belongs to me@ex.com/);
     await expect(svc.scheduleEmails(env, [{ sender: 'nobody', to: 'd@x.com', subject: 's', body: 'b' }])).rejects.toThrow(/Sender not found/);
 
@@ -107,7 +107,7 @@ describe('senders', () => {
     const dir = new URL('../migrations/', import.meta.url);
     const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
     for (const f of files.filter((f) => f < '0008')) raw.exec(readFileSync(new URL(f, dir), 'utf8'));
-    raw.exec("INSERT INTO mailboxes (email, name, refresh_token, created_at, from_email, reply_to) VALUES ('jo.smith+out@ex.com', 'Jo', 'rt', 0, 'jo@ex.com', 'team@ex.com')");
+    raw.exec("INSERT INTO mailboxes (email, name, connection_id, created_at, from_email, reply_to) VALUES ('jo.smith+out@ex.com', 'Jo', 'c-testconn1', 0, 'jo@ex.com', 'team@ex.com')");
     raw.exec(readFileSync(new URL(files.find((f) => f.startsWith('0008'))!, dir), 'utf8'));
     expect(raw.prepare('SELECT key, label, from_name, from_email, reply_to, is_default FROM senders').all()).toEqual([
       { key: 'jo-smith-out-1', label: 'Jo', from_name: 'Jo', from_email: 'jo@ex.com', reply_to: 'team@ex.com', is_default: 1 },

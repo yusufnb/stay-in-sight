@@ -20,9 +20,9 @@ describe('activity: everything that happened with one person', () => {
     db = makeD1();
     env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test' };
     const exp = Date.UTC(2030, 0, 1);
-    db.raw.exec(`INSERT INTO mailboxes (id, email, name, refresh_token, access_token, token_expires_at, history_id, created_at, daily_limit, throttle_minutes, purpose) VALUES
-      (1, 'sales@app.com', 'Sales', 'rt', 'at', ${exp}, '1', 0, 500, 1, 'outreach'),
-      (2, 'hello@app.com', 'App', 'rt', 'at', ${exp}, '1', 0, 500, 1, 'newsletter')`);
+    db.raw.exec(`INSERT INTO mailboxes (id, email, name, connection_id, access_token, token_expires_at, history_id, created_at, daily_limit, throttle_minutes, purpose) VALUES
+      (1, 'sales@app.com', 'Sales', 'c-testconn1', 'at', ${exp}, '1', 0, 500, 1, 'outreach'),
+      (2, 'hello@app.com', 'App', 'c-testconn1', 'at', ${exp}, '1', 0, 500, 1, 'newsletter')`);
     for (const mb of await svc.listMailboxRows(env)) await svc.ensureDefaultSender(env, mb);
     (await import('../src/config'))._resetConfigCache();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).endsWith('/messages/send') ? Response.json({ id: `g${Math.random()}`, threadId: 't' }) : new Response('x', { status: 500 }))));

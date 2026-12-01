@@ -1,3 +1,4 @@
+import { connections, SkyError } from '@sleeksky/sky';
 import { gmailApi, MailboxRow } from './google';
 import { htmlToText } from './mime';
 import { checkLimit, LIMITS, planSlots } from './planner';
@@ -73,7 +74,8 @@ const iso = (t: number | null | undefined) => (t ? new Date(t).toISOString() : n
 // ---------- Mailboxes ----------
 
 /** Can this mailbox send? Gmail needs a refresh token; SES needs access keys. */
-export const isConnected = (m: MailboxRow) => (m.provider === 'ses' ? !!(m.ses_access_key_id && m.ses_secret_access_key) : !!m.refresh_token);
+export const isConnected = (m: MailboxRow) =>
+  m.provider === 'ses' ? !!(m.ses_access_key_id && m.ses_secret_access_key) : !!m.connection_id;
 
 const sesStatus = (m: MailboxRow) => {
   try {
@@ -260,14 +262,15 @@ export async function getMailbox(env: Env, ref: string | number): Promise<Mailbo
   return r;
 }
 
-export async function upsertMailbox(env: Env, d: { email: string; name: string | null; refresh_token: string; access_token: string; expires_in: number }) {
+/** A Google mailbox connected through SKY (its connection holds the tokens). Reconnecting keeps the mailbox and its history. */
+export async function upsertMailbox(env: Env, d: { email: string; name: string | null; connection_id: string }) {
   await env.DB.prepare(
-    `INSERT INTO mailboxes (email, name, refresh_token, access_token, token_expires_at, daily_limit, throttle_minutes, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(email) DO UPDATE SET refresh_token = excluded.refresh_token, access_token = excluded.access_token,
-       token_expires_at = excluded.token_expires_at, active = 1, last_error = NULL`,
+    `INSERT INTO mailboxes (email, name, connection_id, daily_limit, throttle_minutes, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(email) DO UPDATE SET connection_id = excluded.connection_id, access_token = NULL,
+       token_expires_at = NULL, active = 1, last_error = NULL`,
   )
-    .bind(d.email, d.name, d.refresh_token, d.access_token, now() + d.expires_in * 1000, LIMITS.DEFAULT_DAILY_LIMIT, LIMITS.DEFAULT_THROTTLE_MINUTES, now())
+    .bind(d.email, d.name, d.connection_id, LIMITS.DEFAULT_DAILY_LIMIT, LIMITS.DEFAULT_THROTTLE_MINUTES, now())
     .run();
   const mb = await getMailbox(env, d.email);
   await ensureDefaultSender(env, mb);
@@ -425,9 +428,9 @@ export async function createSesMailbox(
   const purpose = d.purpose ? asHttp(() => checkPurpose(d.purpose)) : 'newsletter';
   const status = await sesCheckOrThrow(creds, email);
   await env.DB.prepare(
-    `INSERT INTO mailboxes (email, name, provider, purpose, refresh_token, ses_region, ses_access_key_id, ses_secret_access_key, ses_configuration_set, ses_status, reply_domain, forward_to,
+    `INSERT INTO mailboxes (email, name, provider, purpose, ses_region, ses_access_key_id, ses_secret_access_key, ses_configuration_set, ses_status, reply_domain, forward_to,
        daily_limit, throttle_minutes, created_at)
-     VALUES (?, ?, 'ses', ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, 'ses', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(email, d.name?.trim() || null, purpose, creds.region, creds.accessKeyId, creds.secretAccessKey, d.configuration_set?.trim() || null, JSON.stringify(status), replyDomain, forward || null,
       LIMITS.DEFAULT_DAILY_LIMIT, LIMITS.DEFAULT_THROTTLE_MINUTES, now())
@@ -448,9 +451,15 @@ export async function recheckSes(env: Env, ref: string | number) {
 
 export async function disconnectMailbox(env: Env, ref: string | number) {
   const mb = await getMailbox(env, ref);
+  // Also off the platform: SKY revokes the Google access and forgets the tokens (already gone is fine).
+  if (mb.connection_id) {
+    await connections.remove(env, mb.connection_id).catch((e) => {
+      if (!(e instanceof SkyError && e.status === 404)) throw new HttpError(502, `Couldn't disconnect the Google account: ${e.message}`);
+    });
+  }
   await env.DB.batch([
     env.DB.prepare(
-      "UPDATE mailboxes SET active = 0, refresh_token = '', access_token = NULL, watch_expires_at = NULL, ses_access_key_id = NULL, ses_secret_access_key = NULL WHERE id = ?",
+      "UPDATE mailboxes SET active = 0, connection_id = NULL, access_token = NULL, watch_expires_at = NULL, ses_access_key_id = NULL, ses_secret_access_key = NULL WHERE id = ?",
     ).bind(mb.id),
     env.DB.prepare("UPDATE emails SET status = 'cancelled', status_reason = 'mailbox disconnected' WHERE mailbox_id = ? AND status = 'scheduled'").bind(mb.id),
   ]);

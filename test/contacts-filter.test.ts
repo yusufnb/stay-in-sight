@@ -16,7 +16,7 @@ describe('contacts: filters, sorting and acting on a whole filter', () => {
     vi.setSystemTime(now);
     db = makeD1();
     env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test' };
-    db.raw.exec(`INSERT INTO mailboxes (id, email, refresh_token, created_at) VALUES (1, 'me@ex.com', 'rt', 0)`);
+    db.raw.exec(`INSERT INTO mailboxes (id, email, connection_id, created_at) VALUES (1, 'me@ex.com', 'c-testconn1', 0)`);
     await contacts.importContacts(env, {
       lists: ['Leads'],
       rows: [

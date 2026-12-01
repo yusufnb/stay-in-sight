@@ -12,8 +12,8 @@ describe('list sends: filter, order and limit', () => {
   beforeEach(async () => {
     db = makeD1();
     env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test' };
-    db.raw.exec(`INSERT INTO mailboxes (id, email, name, refresh_token, access_token, token_expires_at, history_id, created_at, daily_limit, throttle_minutes) VALUES
-      (1, 'me@ex.com', 'Me', 'rt', 'at', ${Date.now() + 3600_000}, '1', 0, 500, 1)`);
+    db.raw.exec(`INSERT INTO mailboxes (id, email, name, connection_id, access_token, token_expires_at, history_id, created_at, daily_limit, throttle_minutes) VALUES
+      (1, 'me@ex.com', 'Me', 'c-testconn1', 'at', ${Date.now() + 3600_000}, '1', 0, 500, 1)`);
     await svc.ensureDefaultSender(env, (await svc.listMailboxRows(env))[0]);
     (await import('../src/config'))._resetConfigCache();
     vi.stubGlobal('fetch', vi.fn(async () => new Response('no network in this test', { status: 500 })));

@@ -1,6 +1,6 @@
 {
   "id": "stay-in-sight",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "SleekSend",
   "home": "/",
   "resources": {
@@ -22,6 +22,14 @@
   ],
   "platform_signin": true,
   "signin_path": "/auth/platform",
+  "connections": {
+    "google": {
+      "scopes": [
+        "gmail.send",
+        "gmail.readonly"
+      ]
+    }
+  },
   "egress": "any",
   "payments": "none",
   "products": [

@@ -42,13 +42,16 @@ Set `PUBLIC_URL` in `wrangler.toml` to the worker's URL (e.g. `https://cms-outbo
 
 ### 2. Google OAuth client
 
+Only for running it yourself: on the SleekSky platform, mailboxes connect through the platform's Google client and
+there's nothing to set up (see *On the SleekSky platform* below).
+
 1. In Google Cloud Console create (or pick) a project and **enable the Gmail API**.
 2. **OAuth consent screen**
    - Google Workspace mailboxes only → choose **Internal** (no verification, refresh tokens don't expire).
    - Gmail.com mailboxes → **External**, add yourself as a test user, then click **Publish app**. While the app is in *Testing* status Google expires refresh tokens after 7 days. An unverified published app shows a "Google hasn't verified this app" warning you can click through (fine for your own mailboxes).
    - Scopes used: `gmail.send`, `gmail.readonly`, `openid`, `email`, `profile`.
 3. **Credentials → Create OAuth client ID → Web application.** Authorized redirect URI:
-   `https://<your-worker>/oauth/google/callback` (the UI shows the exact value under *MCP & API*).
+   `https://<your-worker>/_sky/console/connect/google/callback` (the UI shows the exact value under *MCP & API*).
 4. Store the client:
    ```bash
    npx wrangler secret put GOOGLE_CLIENT_ID
@@ -91,7 +94,7 @@ npm test                           # parser/MIME unit tests + send→reply→STO
 npm run typecheck
 ```
 
-For OAuth locally, add `http://localhost:8787/oauth/google/callback` as a redirect URI on the Google client.
+For OAuth locally, add `http://localhost:8787/_sky/console/connect/google/callback` as a redirect URI on the Google client.
 
 ## Authentication
 
@@ -101,7 +104,7 @@ For OAuth locally, add `http://localhost:8787/oauth/google/callback` as a redire
 | REST API | `Authorization: Bearer <PASSCODE>` (or `x-passcode` header) |
 | MCP | `Authorization: Bearer <PASSCODE>`, or `?key=<PASSCODE>` for clients that only accept a URL |
 
-Public (no passcode): `/t/<token>.gif` (pixel), `/u/<token>` (unsubscribe), `/oauth/google/callback` (signed state), `/webhooks/gmail?token=…` (token derived from the passcode; it only triggers a sync).
+Public (no passcode): `/t/<token>.gif` (pixel), `/u/<token>` (unsubscribe), `/oauth/google/callback` (signed state), `/_sky/console/connect/google/callback` (the SKY stand-in's connect callback), `/webhooks/gmail?token=…` (token derived from the passcode; it only triggers a sync).
 
 Changing `PASSCODE` signs out all UI sessions. The Gmail push URL has its own token, stored in the database and independent of the passcode; regenerate it on the Settings page if it leaks, then update the Pub/Sub subscription.
 
@@ -111,6 +114,7 @@ When the platform runs this app it sets `APP_ID`, `CONSOLE_URL` (the console, fo
 
 - **Sign-in:** the login page also offers **Sign in with SleekSky** (`/auth/platform`, the manifest's `signin_path`). It goes to the console's `/auth`, comes back to `/auth/platform/callback` with a one-time code, and swaps it over `SKY` (`POST https://sky/auth/token`). The account's owners and staff get a session (and the first one chooses the passcode on `/setup`); anyone else is refused and removed from the app's sign-ins. The passcode still works for the UI, API and MCP.
 - **Schedule:** no cron. The `Scheduler` Durable Object runs the per-minute work on a 1-minute alarm; the manifest's 15-minute schedule (`POST /_sky/tick`) wakes it if it ever stops. `/_sky/*` is only reachable by the platform.
+- **Mailboxes:** *Connect Google mailbox* asks SKY for a connection (`POST https://sky/api/app/connections/start`, manifest `connections.google.scopes`: `gmail.send`, `gmail.readonly`). The platform runs Google's consent with its own OAuth client, keeps the refresh token, and the app stores only the connection id (`mailboxes.connection_id`), asking SKY for an access token when it calls Gmail. *Disconnect* removes the connection on the platform too (Google access revoked). No Google client to set up, so Settings hides it. Gmail push (Pub/Sub) only works with the app's own client, so these mailboxes are polled every minute. Running on its own, the same code goes through the `@sleeksky/sky` stand-in with the Google client from Settings.
 - **Storage:** when the platform's `GET https://sky/api/app/init` says storage is `over` the plan's allowance, contact imports are refused.
 
 ## MCP

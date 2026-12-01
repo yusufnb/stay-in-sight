@@ -23,8 +23,8 @@ describe('series (drip campaigns)', () => {
     db = makeD1();
     env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test' };
     sent = [];
-    db.raw.exec(`INSERT INTO mailboxes (id, email, name, refresh_token, access_token, token_expires_at, history_id, created_at, daily_limit, throttle_minutes, purpose)
-      VALUES (1, 'hello@app.com', 'App', 'rt', 'at', ${Date.UTC(2030, 0, 1)}, '1', 0, 1000, 1, 'newsletter')`);
+    db.raw.exec(`INSERT INTO mailboxes (id, email, name, connection_id, access_token, token_expires_at, history_id, created_at, daily_limit, throttle_minutes, purpose)
+      VALUES (1, 'hello@app.com', 'App', 'c-testconn1', 'at', ${Date.UTC(2030, 0, 1)}, '1', 0, 1000, 1, 'newsletter')`);
     await svc.ensureDefaultSender(env, (await svc.listMailboxRows(env))[0]);
     (await import('../src/config'))._resetConfigCache();
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {

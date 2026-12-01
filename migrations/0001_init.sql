@@ -1,11 +1,11 @@
--- Connected mailboxes (Google OAuth)
+-- Connected mailboxes (Google through a SKY connection, or AWS SES)
 CREATE TABLE mailboxes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT NOT NULL UNIQUE,
   name TEXT,                         -- default From display name
   provider TEXT NOT NULL DEFAULT 'google',
-  refresh_token TEXT NOT NULL,
-  access_token TEXT,
+  connection_id TEXT,                -- the SKY connection holding the Google tokens (google mailboxes)
+  access_token TEXT,                 -- short-lived Gmail token from that connection, cached
   token_expires_at INTEGER,          -- epoch ms
   history_id TEXT,                   -- Gmail history cursor for reply sync
   watch_expires_at INTEGER,          -- epoch ms, Gmail push watch expiry

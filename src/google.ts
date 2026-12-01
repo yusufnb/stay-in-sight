@@ -1,18 +1,15 @@
-import { Env, HttpError, now } from './util';
+import { connections, SkyError } from '@sleeksky/sky';
+import { Env, now } from './util';
 
-export const GOOGLE_SCOPES = [
-  'openid',
-  'email',
-  'profile',
-  'https://www.googleapis.com/auth/gmail.send',
-  'https://www.googleapis.com/auth/gmail.readonly',
-];
+/** What a Gmail mailbox needs (sleeksky.json connections.google.scopes). */
+export const GMAIL_SCOPES = ['gmail.send', 'gmail.readonly'];
 
 export interface MailboxRow {
   id: number;
   email: string;
   name: string | null;
-  refresh_token: string;
+  /** The SKY connection that holds this mailbox's Google tokens. */
+  connection_id: string | null;
   access_token: string | null;
   token_expires_at: number | null;
   history_id: string | null;
@@ -47,67 +44,30 @@ export interface MailboxRow {
   created_at: number;
 }
 
-function requireGoogle(env: Env) {
-  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
-    throw new HttpError(500, 'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not configured');
-  }
-  return { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET };
-}
-
-export function googleAuthUrl(env: Env, redirectUri: string, state: string, loginHint?: string): string {
-  const { id } = requireGoogle(env);
-  const p = new URLSearchParams({
-    client_id: id,
-    redirect_uri: redirectUri,
-    response_type: 'code',
-    scope: GOOGLE_SCOPES.join(' '),
-    access_type: 'offline',
-    prompt: 'consent', // always get a refresh token
-    include_granted_scopes: 'true',
-    state,
-  });
-  if (loginHint) p.set('login_hint', loginHint);
-  return `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
-}
-
-interface TokenResponse {
-  access_token: string;
-  expires_in: number;
-  refresh_token?: string;
-  id_token?: string;
-  error?: string;
-  error_description?: string;
-}
-
-async function tokenRequest(env: Env, body: Record<string, string>): Promise<TokenResponse> {
-  const { id, secret } = requireGoogle(env);
-  const res = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: id, client_secret: secret, ...body }),
-  });
-  const json = (await res.json()) as TokenResponse;
-  if (!res.ok || json.error) throw new Error(`Google token error: ${json.error} ${json.error_description || ''}`.trim());
-  return json;
-}
-
-export async function exchangeCode(env: Env, code: string, redirectUri: string) {
-  const tok = await tokenRequest(env, { code, redirect_uri: redirectUri, grant_type: 'authorization_code' });
-  const info = (await (
-    await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: `Bearer ${tok.access_token}` } })
-  ).json()) as { email?: string; name?: string };
-  if (!info.email) throw new Error('Could not read the Google account email');
-  return { ...tok, email: info.email.toLowerCase(), name: info.name || null };
-}
-
+/**
+ * A Gmail access token for the mailbox, kept on the row until shortly before it expires. Mailboxes connected through
+ * SKY get it from their connection (the refresh token never reaches the app). A revoked connection marks the mailbox
+ * so the UI offers Reconnect.
+ */
 export async function accessToken(env: Env, mb: MailboxRow): Promise<string> {
   if (mb.access_token && mb.token_expires_at && mb.token_expires_at - 60_000 > now()) return mb.access_token;
-  const tok = await tokenRequest(env, { refresh_token: mb.refresh_token, grant_type: 'refresh_token' });
-  const exp = now() + tok.expires_in * 1000;
-  await env.DB.prepare('UPDATE mailboxes SET access_token = ?, token_expires_at = ? WHERE id = ?').bind(tok.access_token, exp, mb.id).run();
-  mb.access_token = tok.access_token;
+  if (!mb.connection_id) throw new GmailError(401, `Mailbox ${mb.email} isn't connected to Google.`);
+  let token: string, exp: number;
+  try {
+    const t = await connections.token(env, mb.connection_id);
+    token = t.access_token;
+    exp = t.expires_at;
+  } catch (e) {
+    if (e instanceof SkyError && (e.status === 409 || e.status === 404)) {
+      await env.DB.prepare('UPDATE mailboxes SET last_error = ? WHERE id = ?').bind(`Reconnect needed: ${e.message}`.slice(0, 500), mb.id).run();
+      throw new GmailError(401, e.message);
+    }
+    throw e;
+  }
+  await env.DB.prepare('UPDATE mailboxes SET access_token = ?, token_expires_at = ? WHERE id = ?').bind(token, exp, mb.id).run();
+  mb.access_token = token;
   mb.token_expires_at = exp;
-  return tok.access_token;
+  return token;
 }
 
 export class GmailError extends Error {

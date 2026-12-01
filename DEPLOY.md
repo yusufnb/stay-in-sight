@@ -141,7 +141,7 @@ All in [console.cloud.google.com](https://console.cloud.google.com). Use one pro
     Leaving it in "Testing" makes Google expire the connection every 7 days. Unpublished or unverified is fine for your own mailboxes; you'll click through a "Google hasn't verified this app" screen once per mailbox.
 - **Data access** → *Add or remove scopes* → add `.../auth/gmail.send` and `.../auth/gmail.readonly` → *Update* → *Save*.
 
-**4. Find the redirect URI** — in your app, open **MCP & API**. Copy the *Authorized redirect URI*: `https://<your URL>/oauth/google/callback`.
+**4. Find the redirect URI** — in your app, open **MCP & API**. Copy the *Authorized redirect URI*: `https://<your URL>/_sky/console/connect/google/callback`. (On the SleekSky platform you skip Parts 2 and 3: mailboxes connect through the platform's Google client.)
 
 **5. Create the OAuth client** — *Google Auth Platform → Clients* (or *APIs & Services → Credentials*) → *Create client*:
 

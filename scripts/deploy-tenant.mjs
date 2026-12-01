@@ -236,7 +236,7 @@ const token = app.pushToken || (env.PASSCODE ? createHmac('sha256', env.PASSCODE
 console.log(`\n${green('✔')} ${bold(`Tenant ${tenant} deployed`)}`);
 console.log(`   App:                    ${publicUrl || workersDevUrl || '(see wrangler output above)'}`);
 if (publicUrl) {
-  console.log(`   Google redirect URI:    ${publicUrl}/oauth/google/callback`);
+  console.log(`   Google redirect URI:    ${publicUrl}/_sky/console/connect/google/callback`);
   console.log(`   MCP:                    ${publicUrl}/mcp`);
   console.log(`   Pub/Sub push endpoint:  ${token ? `${publicUrl}/webhooks/gmail?token=${token}` : dim('shown on the Settings page')}`);
 }

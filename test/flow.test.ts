@@ -26,8 +26,8 @@ describe('send → reply → STOP flow', () => {
     db = makeD1();
     env = { DB: db as never, PASSCODE: 'pw', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's', PUBLIC_URL: 'https://ob.test' };
     sentRaw = []; hooks = []; inbox = {}; history = []; aiCalls = [];
-    db.raw.exec(`INSERT INTO mailboxes (email, name, refresh_token, access_token, token_expires_at, history_id, webhook_url, webhook_secret, created_at)
-      VALUES ('me@ex.com', 'Me', 'rt', 'at', ${Date.now() + 3600_000}, '100', 'https://hook.test/r', 'sec', 0)`);
+    db.raw.exec(`INSERT INTO mailboxes (email, name, connection_id, access_token, token_expires_at, history_id, webhook_url, webhook_secret, created_at)
+      VALUES ('me@ex.com', 'Me', 'c-testconn1', 'at', ${Date.now() + 3600_000}, '100', 'https://hook.test/r', 'sec', 0)`);
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
       const u = new URL(url);
       if (u.host === 'openrouter.ai') {

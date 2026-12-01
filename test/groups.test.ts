@@ -31,10 +31,10 @@ describe('mailbox groups', () => {
     env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test' };
     sent = [];
     const exp = Date.now() + 3600_000;
-    db.raw.exec(`INSERT INTO mailboxes (id, email, name, refresh_token, access_token, token_expires_at, history_id, created_at, daily_limit, throttle_minutes) VALUES
-      (1, 'a@cold.com', 'Ann', 'rt', 'at', ${exp}, '1', 0, 10, 5),
-      (2, 'b@cold.com', 'Ben', 'rt', 'at', ${exp}, '1', 0, 10, 5),
-      (3, 'c@cold.com', 'Cal', 'rt', 'at', ${exp}, '1', 0, 10, 5)`);
+    db.raw.exec(`INSERT INTO mailboxes (id, email, name, connection_id, access_token, token_expires_at, history_id, created_at, daily_limit, throttle_minutes) VALUES
+      (1, 'a@cold.com', 'Ann', 'c-testconn1', 'at', ${exp}, '1', 0, 10, 5),
+      (2, 'b@cold.com', 'Ben', 'c-testconn1', 'at', ${exp}, '1', 0, 10, 5),
+      (3, 'c@cold.com', 'Cal', 'c-testconn1', 'at', ${exp}, '1', 0, 10, 5)`);
     for (const mb of await svc.listMailboxRows(env)) await svc.ensureDefaultSender(env, mb);
     (await import('../src/config'))._resetConfigCache();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

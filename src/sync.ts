@@ -11,7 +11,7 @@ const WEBHOOK_MAX_ATTEMPTS = 6;
 
 /** Pull new inbox messages since the stored history cursor and record replies to our threads. */
 export async function syncMailbox(env: Env, mb: MailboxRow) {
-  if (!mb.active || !mb.refresh_token || mb.provider === 'ses') return { processed: 0 };
+  if (!mb.active || !mb.connection_id || mb.provider === 'ses') return { processed: 0 };
   let processed = 0;
   try {
     if (!mb.history_id) {
@@ -199,7 +199,7 @@ export async function recategorize(env: Env, replyId: number) {
 }
 
 export async function syncAll(env: Env) {
-  const mbs = (await env.DB.prepare("SELECT * FROM mailboxes WHERE active = 1 AND refresh_token != '' AND provider = 'google'").all<MailboxRow>()).results;
+  const mbs = (await env.DB.prepare("SELECT * FROM mailboxes WHERE active = 1 AND connection_id IS NOT NULL AND provider = 'google'").all<MailboxRow>()).results;
   let processed = 0;
   for (const mb of mbs) processed += (await syncMailbox(env, mb)).processed;
   return { mailboxes: mbs.length, processed };
@@ -224,9 +224,12 @@ export async function handlePush(env: Env, body: { message?: { data?: string } }
 
 /** Renew Gmail push watches (they expire after 7 days). */
 export async function renewWatches(env: Env, force = false) {
-  if (!env.GMAIL_PUBSUB_TOPIC) return { renewed: 0 };
+  // The topic must be in the OAuth client's own Google Cloud project. On the platform, mailboxes connect through the
+  // platform's client, so there they're polled every minute instead.
+  if (!env.GMAIL_PUBSUB_TOPIC || env.APP_ID) return { renewed: 0 };
   const mbs = (
-    await env.DB.prepare("SELECT * FROM mailboxes WHERE active = 1 AND refresh_token != '' AND provider = 'google' AND (? OR watch_expires_at IS NULL OR watch_expires_at < ?)")
+    await env.DB.prepare(`SELECT * FROM mailboxes WHERE active = 1 AND provider = 'google' AND connection_id IS NOT NULL
+       AND (? OR watch_expires_at IS NULL OR watch_expires_at < ?)`)
       .bind(force ? 1 : 0, now() + 24 * 3600_000)
       .all<MailboxRow>()
   ).results;

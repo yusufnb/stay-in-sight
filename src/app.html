@@ -2487,7 +2487,8 @@
   const SOURCE = { app: ['blue', 'Set in app'], deploy: ['gray', 'From deploy'], none: ['amber', 'Not set'] };
   const CONFIG_GROUPS = [
     { title: 'Branding', sub: 'What this app is called.', keys: ['APP_NAME'], extra: () => '' },
-    { title: 'Google sign-in', sub: 'The OAuth client mailboxes connect through.', keys: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], extra: (c) => `<div class="small muted" style="margin-top:6px">Authorized redirect URI to add on that client:</div>${copyField(c.oauth_redirect_uri)}` },
+    // On SleekSky, mailboxes connect through the platform's Google client, so there's nothing to set here.
+    { title: 'Google sign-in', sub: 'The OAuth client mailboxes connect through.', keys: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], hide: (c) => c.google_platform, extra: (c) => `<div class="small muted" style="margin-top:6px">Authorized redirect URI to add on that client:</div>${copyField(c.oauth_redirect_uri)}` },
     { title: 'Gmail push (Pub/Sub)', sub: 'Instant reply detection. Without a topic, Gmail is checked every minute.', keys: ['GMAIL_PUBSUB_TOPIC'], extra: (c) => `<div class="small muted" style="margin-top:6px">Push subscription endpoint:</div>${copyField(c.gmail_push_endpoint)}<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="sm" id="regenPush">${icon('refresh')}Regenerate token</button><span class="small muted" id="watchStatus"></span></div>` },
     { title: 'AWS SES events (SNS)', sub: 'Bounces and complaints from SES mailboxes. Subscribe an SNS topic to this HTTPS endpoint; the app confirms it and checks every message is signed by AWS.', keys: [], extra: (c) => `${copyField(c.ses_webhook_endpoint)}<div class="small muted">${c.ses_sns ? `Subscribed to <span class="mono">${esc(c.ses_sns.topic)}</span> on ${fmt(c.ses_sns.confirmed_at)}.` : 'No SNS subscription confirmed yet.'}${c.ses_last_event ? ` Last event: ${esc(c.ses_last_event.type)} ${rel(c.ses_last_event.at)}.` : ''}</div>` },
     { title: 'Sending and links', sub: '', keys: ['SEND_BATCH', 'PUBLIC_URL'], extra: () => `<div class="limits-note" style="margin-top:12px">${icon('alert')}<div>The <b>passcode</b> is changed on the <b>MCP &amp; API</b> page.</div></div>` },
@@ -2507,7 +2508,7 @@
     const [list, cfg] = await Promise.all([api('/settings'), api('/config')]);
     state.config = cfg;
     const by = Object.fromEntries(list.map((f) => [f.key, f]));
-    $('#configCards').innerHTML = CONFIG_GROUPS.map((g, i) => `<form class="card card-pad cfgForm" data-group="${i}">
+    $('#configCards').innerHTML = CONFIG_GROUPS.map((g, i) => g.hide?.(cfg) ? '' : `<form class="card card-pad cfgForm" data-group="${i}">
       <h2>${esc(g.title)}</h2>${g.sub ? `<p class="sub">${esc(g.sub)}</p>` : ''}
       ${g.keys.map((k) => settingRow(by[k])).join('')}
       ${g.extra(cfg)}
@@ -3186,9 +3187,9 @@
           ${copyField(cfg.base_url + '/api')}
           <div class="section-title">Example</div>${codeBlock(`curl -X POST ${cfg.base_url}/api/emails \\\n  -H "Authorization: Bearer <PASSCODE>" \\\n  -H "content-type: application/json" \\\n  -d '{"mailbox":"me@company.com","to":"jane@acme.com","subject":"Hi","body":"Hello","campaign":"test"}'`)}
         </div>
-        <div class="card card-pad"><h2>Google OAuth</h2><p class="sub">Add this as an Authorized redirect URI on your Google OAuth client.</p>
+        ${cfg.google_platform ? '' : `<div class="card card-pad"><h2>Google OAuth</h2><p class="sub">Add this as an Authorized redirect URI on your Google OAuth client.</p>
           ${copyField(cfg.oauth_redirect_uri)}
-          <div>Status: ${cfg.google_configured ? '<span class="pill pill-green"><i></i>Configured</span>' : '<span class="pill pill-red"><i></i>Client ID or secret missing</span>'}</div></div>
+          <div>Status: ${cfg.google_configured ? '<span class="pill pill-green"><i></i>Configured</span>' : '<span class="pill pill-red"><i></i>Client ID or secret missing</span>'}</div></div>`}
       </div>`;
   }
   document.addEventListener('submit', async (ev) => {

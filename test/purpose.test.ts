@@ -25,10 +25,10 @@ describe('mailbox purposes', () => {
     env = { DB: db as never, PASSCODE: 'pw', PUBLIC_URL: 'https://ob.test' };
     sent = [];
     const exp = Date.now() + 3600_000;
-    db.raw.exec(`INSERT INTO mailboxes (id, email, name, refresh_token, access_token, token_expires_at, history_id, created_at, throttle_minutes) VALUES
-      (1, 'cold@ex.com', 'Cold', 'rt', 'at', ${exp}, '1', 0, 5),
-      (2, 'news@ex.com', 'News', 'rt', 'at', ${exp}, '1', 0, 5),
-      (3, 'help@ex.com', 'Help', 'rt', 'at', ${exp}, '1', 0, 5)`);
+    db.raw.exec(`INSERT INTO mailboxes (id, email, name, connection_id, access_token, token_expires_at, history_id, created_at, throttle_minutes) VALUES
+      (1, 'cold@ex.com', 'Cold', 'c-testconn1', 'at', ${exp}, '1', 0, 5),
+      (2, 'news@ex.com', 'News', 'c-testconn1', 'at', ${exp}, '1', 0, 5),
+      (3, 'help@ex.com', 'Help', 'c-testconn1', 'at', ${exp}, '1', 0, 5)`);
     await svc.updateMailbox(env, 2, { purpose: 'newsletter' });
     await svc.updateMailbox(env, 3, { purpose: 'conversation' });
     for (const mb of await svc.listMailboxRows(env)) await svc.ensureDefaultSender(env, mb);
